@@ -1,0 +1,50 @@
+# 密钥与本地环境变量
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+*.secret
+*.secret.*
+
+# 本地账本真实数据与 review-pack 产出
+data/ledger/
+data/ledger.*
+ledger/
+ledger.*
+review-pack/
+review-packs/
+*.sqlite
+*.sqlite3
+*.db
+
+# 本地依赖与构建缓存
+node_modules/
+.venv/
+venv/
+dist/
+build/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 本地 worktree 补齐文件
+.local/
+*.local
+
+# 系统与编辑器文件
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*~
+
+# 示例账本是脱敏假数据，需要进仓
+!examples/ledger.example.jsonl

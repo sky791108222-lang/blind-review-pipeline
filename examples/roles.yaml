@@ -1,0 +1,83 @@
+# blind-review-pipeline 席位配置示例
+#
+# 全部为占位示例：不包含真实账号、密钥、个人路径或真实账本数据。
+#
+# 用法：
+#   python3 tools/validate_roles.py examples/roles.yaml
+#
+# 五席固定为：owner / coordinator / designer / builder / reviewer。
+# 每席字段：
+#   provider              供应商家族（分离校验按家族判定，同家不同档也算同家）
+#   model                 模型或客户端名（仅记录与展示，不参与分离判定）
+#   entry                 入口类型，枚举：orca / headless-cli / api / manual
+#   command               入口命令模板，可用占位符 {ticket} / {workdir} / {review_pack}
+#   budget_usd_per_task   单任务预算上限（美元，数字且 >= 0）
+#
+# 换施工/审查模型：只改对应席位的 provider/model/entry/command（必要时改预算）。
+# 工单模板只写席位名、不写死模型；实际使用模型记入账本，便于同题对比。
+#
+# 分离规则：
+#   - designer 与 reviewer 不得同 provider 家族
+#   - builder 与 reviewer 不得同 provider 家族
+#   - 同家不同档（如 gemini-neon 与 gemini-flash）默认同样报错
+#   - 确需同家时，把顶层 allow_same_provider 改为 true：校验放行但输出警告
+
+version: 1
+allow_same_provider: false
+
+seats:
+  # 拍板席：人工最终决策，不消耗模型预算
+  owner:
+    provider: human
+    model: owner-human
+    entry: manual
+    command: "人工拍板：审阅 {workdir} 下的方案单与验收结果"
+    budget_usd_per_task: 0
+
+  # 总管/拆单/验收席
+  coordinator:
+    provider: deepseek
+    model: deepseek-harness
+    entry: orca
+    command: "orca orchestration dispatch --ticket {ticket} --workdir {workdir}"
+    budget_usd_per_task: 3
+
+  # 方案席（可替换组合，任选一组）：
+  #   - gemini / gemini-neon / manual（默认）
+  #   - claude-code / claude-sonnet / headless-cli
+  #   - glm / glm-4-plus / api
+  designer:
+    provider: gemini
+    model: gemini-neon
+    entry: manual
+    command: "按 {ticket} 出方案单，落盘到 {workdir}/docs/plans/"
+    budget_usd_per_task: 2
+
+  # 施工席（可替换组合，任选一组）：
+  #   - deepseek / deepseek-harness / orca（默认）
+  #   - workbuddy-code / workbuddy-code / headless-cli
+  #   - codex / codex-cli / headless-cli
+  #   - claude-code / claude-sonnet / api
+  #   - human / builder-human / manual
+  # 换施工席后请确认 builder 与 reviewer 仍不同家。
+  builder:
+    provider: deepseek
+    model: deepseek-harness
+    entry: orca
+    command: "orca worker start --ticket {ticket} --workdir {workdir}"
+    budget_usd_per_task: 5
+
+  # 盲审席（可替换组合，任选一组）：
+  #   - workbuddy / workbuddy-code-hy4 / headless-cli（默认）
+  #   - glm / glm-4-plus / api
+  #   - codex / codex-cli / headless-cli
+  #   - gemini / gemini-flash / api
+  #   - human / reviewer-human / manual
+  # 注意：若把 reviewer 换成 gemini，需同时把 designer 换离 gemini
+  #       （例如改成 claude-code），否则 designer 与 reviewer 同家会报错。
+  reviewer:
+    provider: workbuddy
+    model: workbuddy-code-hy4
+    entry: headless-cli
+    command: "workbuddy -y --workdir {workdir} --input {review_pack}"
+    budget_usd_per_task: 3
